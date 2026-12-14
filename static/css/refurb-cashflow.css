@@ -45,3 +45,17 @@
 .cf-bar.cf-hi span, .cf-bar.cf-hi b { color: var(--ink); font-weight: 500; }
 .cf-bar b { text-align: right; font-weight: 400; }
 @media (max-width: 560px) { .cf-bar { grid-template-columns: 110px 1fr 84px; } }
+/* Two-column layout: inputs left, results right */
+.portal:has(#cf) { max-width: 1240px; }
+.portal:has(#cf) .portal-content { max-width: none; }
+.portal:has(#cf) .portal-content > p, .portal:has(#cf) .portal-content > h3 { max-width: 760px; }
+.cf-grid { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: 32px; align-items: start; }
+.cf-left { position: sticky; top: 90px; max-height: calc(100vh - 110px); overflow-y: auto; }
+.cf-left .cf-controls { grid-template-columns: 1fr; gap: 16px; padding: 18px; }
+.cf-col-h { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.cf-right .cf-phases { margin-top: 0; }
+@media (max-width: 900px) {
+  .cf-grid { grid-template-columns: 1fr; }
+  .cf-left { position: static; max-height: none; overflow: visible; }
+  .cf-left .cf-controls { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+}

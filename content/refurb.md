@@ -24,8 +24,11 @@ documents: []
 An illustrative deal: adjust the property, the sale outcome and the timeline
 to see BYLD's cash month by month and what the owner receives.
 
-<link rel="stylesheet" href="/css/refurb-cashflow.css?v=6">
+<link rel="stylesheet" href="/css/refurb-cashflow.css?v=8">
 <div class="cf" id="cf">
+<div class="cf-grid">
+<aside class="cf-left">
+  <p class="cf-col-h">Inputs</p>
   <div class="cf-controls">
     <label class="cf-ctl"><span>As-is value per m² <b id="cf-ppm-out"></b></span><input id="cf-ppm" type="range" min="1500" max="15000" step="100" value="7000"></label>
     <label class="cf-ctl"><span>Size <b id="cf-m2-out"></b></span><input id="cf-m2" type="range" min="50" max="2000" step="5" value="90"></label>
@@ -43,6 +46,9 @@ to see BYLD's cash month by month and what the owner receives.
     <div class="cf-ctl"><span>Short-term rental while unsold</span><div class="cf-seg"><button type="button" data-k="str" data-v="off">Off</button><button type="button" data-k="str" data-v="on">On</button></div></div>
     <label class="cf-ctl" id="cf-rent-ctl"><span>Net rental yield <b id="cf-rent-out"></b></span><input id="cf-rent" type="range" min="1" max="10" step="0.25" value="4"></label>
   </div>
+</aside>
+<div class="cf-right">
+  <p class="cf-col-h">Results</p>
   <div class="cf-phases" id="cf-phases"></div>
   <div class="cf-owner">
     <h4>Owner: before and after</h4>
@@ -71,6 +77,8 @@ to see BYLD's cash month by month and what the owner receives.
   </table></div>
   <p class="cf-note">Illustrative only. Works include a 10% contingency; architect 6%, ICIO 3.75%; agent 3.5% + VAT; holding costs €250/month (BYLD under rule A, owner under rule B). Rule B adds a BYLD fee of 10% of capital and protects the as-is value net of the agent fee the owner would pay anyway. The gain split applies to the sale gain and to rental income. Rental income is set as a net yield on the post-refurb value (after operator and cleaning costs) and grows with the price growth rate; it covers holding costs first, and the rest is split each month. Short-term letting adds €8,000 for furnishing and licence, recovered as a BYLD cost. Short-term rental needs a licence and community approval, and under Plan Reside it is banned in residential buildings across Madrid's historic centre, including Chamberí, Salamanca and Retiro; elsewhere it needs independent street access. Sale price grows from today's value at the rate set. Amounts are nominal, not discounted, except IRR. Cash offer assumed 15% below the as-is value. A share of BYLD's costs is borrowed as each cost is paid; interest compounds monthly and the loan plus interest is repaid at the deed. Returns are on BYLD's own equity.</p>
 </div>
-<script src="/js/refurb-cashflow.js?v=6" defer></script>
+</div>
+</div>
+<script src="/js/refurb-cashflow.js?v=8" defer></script>
 
 Have a property in mind? Email [office@gobyld.com](mailto:office@gobyld.com).
