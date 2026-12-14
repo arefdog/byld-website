@@ -89,8 +89,12 @@
       cashOffer: S.asis * 0.85, listAsIs: S.asis * (1 - AG) - NOTARY };
   }
 
-  function chart(m, cums) {
-    var W = 720, H = 240, pl = 56, pr = 10, pt = 12, pb = 28;
+  var PH_COL = { sign: '#e8e6e1', works: '#d9d0bd', market: '#e4e9e2', notary: '#ecebe7', deed: '#0a0a0a' };
+
+  function chart(m, cums, labels) {
+    var box = $('#cf-chart'), W = Math.max(320, Math.round(box.clientWidth || 720));
+    var H = Math.max(260, Math.min(560, Math.round(window.innerHeight - 250)));
+    var pl = 58, pr = 12, ph = 26, pt = ph + 14, pb = 28;
     var outs = m.rows.map(function (r) { return -r.out; });
     var lo = Math.min.apply(null, cums.concat(outs)), hi = Math.max(0, Math.max.apply(null, cums));
     var raw = (hi - lo) / 6 || 1, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
@@ -99,11 +103,20 @@
     var y = function (v) { return pt + (hi - v) / (hi - lo) * (H - pt - pb); };
     var bw = (W - pl - pr) / m.n, x = function (i) { return pl + bw * i + bw / 2; };
     var s = '';
-    for (var g = lo; g <= hi; g += step) {
-      s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="' + (g === 0 ? '#9a978f' : '#e3e1dc') + '"/>';
+    // Phase band, aligned with the months below it
+    var segs = [];
+    m.rows.forEach(function (r, i) { var l = segs[segs.length - 1]; if (l && l.p === r.phase) l.c++; else segs.push({ p: r.phase, c: 1, i: i }); });
+    segs.forEach(function (g) {
+      var x0 = pl + bw * g.i, w = bw * g.c, dark = g.p === 'deed', lab = labels[g.p];
+      s += '<rect x="' + (x0 + 1) + '" y="0" width="' + Math.max(1, w - 2) + '" height="' + ph + '" rx="2" fill="' + PH_COL[g.p] + '"><title>' + lab + ' · ' + dur(g.c) + '</title></rect>';
+      if (w > lab.length * 6.5 + 8) s += '<text x="' + (x0 + w / 2) + '" y="' + (ph / 2 + 4) + '" text-anchor="middle" class="cf-phl"' + (dark ? ' fill="#fff"' : '') + '>' + lab + '</text>';
+      s += '<line x1="' + x0 + '" x2="' + x0 + '" y1="' + ph + '" y2="' + (H - pb) + '" stroke="#efede8"/>';
+    });
+    for (var g = lo; g <= hi + 1e-6; g += step) {
+      s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="' + (Math.abs(g) < 1e-6 ? '#9a978f' : '#e3e1dc') + '"/>';
       s += '<text x="' + (pl - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end" class="cf-ax">' + k(g) + '</text>';
     }
-    var bwid = Math.max(1, Math.min(22, bw * 0.6));
+    var bwid = Math.max(1, Math.min(28, bw * 0.6));
     m.rows.forEach(function (r, i) {
       if (r.out) s += '<rect x="' + (x(i) - bwid / 2) + '" y="' + y(0) + '" width="' + bwid + '" height="' + (y(-r.out) - y(0)) + '" fill="#9a3a2b" rx="' + (bwid > 4 ? 2 : 0) + '"><title>Month ' + (i + 1) + ': ' + eur(-r.out) + '</title></rect>';
     });
@@ -111,10 +124,10 @@
     if (m.n <= 36) cums.forEach(function (v, i) { s += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="3.5" fill="#0a0a0a"><title>Month ' + (i + 1) + ': ' + eur(v) + '</title></circle>'; });
     var every = m.n <= 24 ? 1 : m.n <= 72 ? 6 : m.n <= 144 ? 12 : 24;
     for (var t = 0; t < m.n; t += every) {
-      var lab = m.n <= 24 ? 'M' + (t + 1) : (t / 12 === Math.floor(t / 12) ? 'Y' + (t / 12 + 1) : 'M' + (t + 1));
+      var lab = m.n <= 24 ? 'M' + (t + 1) : (t % 12 === 0 ? 'Y' + (t / 12 + 1) : 'M' + (t + 1));
       s += '<text x="' + x(t) + '" y="' + (H - 8) + '" text-anchor="middle" class="cf-ax">' + lab + '</text>';
     }
-    $('#cf-chart').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="BYLD monthly cash out and cumulative position">' + s + '</svg>';
+    box.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Deal phases, BYLD monthly cash out and equity position">' + s + '</svg>';
   }
 
   function cell(v, cls) { return v ? '<td class="' + cls + '">' + eur(v) + '</td>' : '<td>—</td>'; }
@@ -136,19 +149,13 @@
     var m = model();
     var cums = m.rows.map(function (r) { return r.cum; });
 
-    // Phase strip, proportional to time
-    var segs = [], labels = { sign: 'Sign', works: 'Works', market: S.str === 'on' ? 'Market + let' : 'Market', notary: 'Notary', deed: 'Payout' };
-    m.rows.forEach(function (r) { var l = segs[segs.length - 1]; if (l && l.p === r.phase) l.c++; else segs.push({ p: r.phase, c: 1 }); });
-    $('#cf-phases').innerHTML = segs.map(function (g) {
-      return '<div class="cf-ph cf-' + g.p + '" style="flex:' + g.c + ' 1 0" title="' + labels[g.p] + ' · ' + dur(g.c) + '">' + labels[g.p] + '</div>';
-    }).join('');
-
-    chart(m, cums);
+    var labels = { sign: 'Sign', works: 'Works', market: S.str === 'on' ? 'Market + let' : 'Market', notary: 'Notary', deed: 'Payout' };
+    chart(m, cums, labels);
 
     $('#cf-sale-out').textContent = eur(m.sale);
     $('#cf-k1').textContent = eur(m.cap) + ' · ' + eur(m.equity);
     $('#cf-k8').textContent = eur(m.interest);
-    $('#cf-debt-out').textContent = S.debt + '% of costs';
+    $('#cf-debt-out').textContent = S.debt + '%';
     $('#cf-rate-out').textContent = S.rate.toFixed(2) + '% / yr';
     $('#cf-k2').textContent = eur(m.profit);
     $('#cf-k3').textContent = (m.roc * 100).toFixed(1) + '% · ' + (m.irr === null ? '—' : (m.irr * 100).toFixed(1) + '%');
@@ -201,5 +208,6 @@
     var el = document.getElementById('cf-' + p);
     el.addEventListener('input', function () { S[p] = +el.value; render(); });
   });
+  var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(render, 120); });
   render();
 })();
