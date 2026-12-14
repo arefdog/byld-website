@@ -4,7 +4,8 @@
   if (!root) return;
 
   var S = { rule: 'B', vat: 0.21, mult: 1.25, ppm: 7000, m2: 90, wpm: 850, works: 4, market: 4,
-    split: 50, growth: 0, str: 'off', rent: 4, debt: 60, rate: 8, passfin: 'off' };
+    split: 50, growth: 0, str: 'off', rent: 4, debt: 60, rate: 8, passfin: 'off', vshare: 'on', hO: 40000, hB: 30000 };
+  var VATS = 0.21;
   var AG = 0.035 * 1.21, NOTARY = 1500, HOLD = 250, FEE = 0.10, CONT = 0.10, STR_SETUP = 8000;
 
   function eur(v) { return (v < 0 ? '−' : '') + '€' + Math.round(Math.abs(v)).toLocaleString('en-GB'); }
@@ -17,7 +18,7 @@
     var base = S.wpm * S.m2, pem = 0.85 * base;
     var works = base * (1 + CONT) * (1 + S.vat);
     var arch = 0.06 * pem * 1.21, icio = 0.0375 * pem;
-    var sB = S.split / 100, rentOn = S.str === 'on';
+    var sB = S.split / 100, rentOn = S.str === 'on', vs = S.vshare === 'on' ? VATS : 0, vat = 0;
     var rows = [];
     function row(phase, what, out) { rows.push({ phase: phase, what: what, out: out, bIn: 0, oIn: 0 }); }
 
@@ -29,8 +30,8 @@
       row('works', what, 0.95 / S.works * works + extra);
     }
     for (var j = 0; j < S.market; j++) {
-      var w = rentOn ? 'Listed, short-term let' : 'On the market', o = 0;
-      if (j === 0) { o = works * 0.05 + (rentOn ? STR_SETUP : 0); w = 'Retention 5%, ' + (rentOn ? 'furnish and licence, ' : '') + 'listed'; }
+      var w = rentOn ? 'Listed, rented' : 'On the market', o = 0;
+      if (j === 0) { o = works * 0.05 + (rentOn ? STR_SETUP : 0); w = 'Retention 5%, ' + (rentOn ? 'furnish for rental, ' : '') + 'listed'; }
       if (j === S.market - 1) w += (j === 0 ? ', ' : ' · ') + 'arras signed';
       row('market', w, o);
     }
@@ -47,8 +48,9 @@
       var cover = Math.min(rent, HOLD), surplus = rent - cover;
       if (S.rule === 'A') { r.out += HOLD - cover; holdB += HOLD - cover; }
       else { r.oOut = HOLD - cover; ownerOut += HOLD - cover; }
-      r.bIn += surplus * sB; r.oIn += surplus * (1 - sB);
-      rentB += surplus * sB; rentO += surplus * (1 - sB);
+      var rv = surplus * sB * vs; vat += rv;
+      r.bIn += surplus * sB; r.oIn += surplus * (1 - sB) - rv;
+      rentB += surplus * sB; rentO += surplus * (1 - sB) - rv;
     });
 
     var cap = rows.reduce(function (a, r) { return a + r.out; }, 0);
@@ -68,6 +70,8 @@
     var prot = S.rule === 'A' ? S.asis : S.asis * (1 - AG);
     var rem = net, b = Math.min(rem, wcost + fee); rem -= b;
     var ow = Math.min(rem, prot); rem -= ow; b += rem * sB; ow += rem * (1 - sB);
+    // VAT on BYLD's fee and gain share: invoiced to the owner, paid from the owner's part
+    var sv = (fee + rem * sB) * vs; ow -= sv; vat += sv;
     rows[n - 1].bIn += b; rows[n - 1].oIn += ow; rows[n - 1].loan -= bal;
 
     var bTotIn = rows.reduce(function (a, r) { return a + r.bIn; }, 0);
@@ -84,7 +88,7 @@
     if (npv(lo) * npv(hi) < 0) { for (var it = 0; it < 80; it++) { var mid = (lo + hi) / 2; if (npv(mid) > 0) lo = mid; else hi = mid; } irr = Math.pow(1 + lo, 12) - 1; }
 
     return { rows: rows, n: n, cap: cap, sale: sale, profit: profit, roc: equity ? profit / equity : 0, irr: irr,
-      interest: interest, equity: equity, repay: bal,
+      interest: interest, equity: equity, repay: bal, vat: vat,
       ownerTotal: ownerTotal, rentB: rentB, rentO: rentO,
       cashOffer: S.asis * 0.85, listAsIs: S.asis * (1 - AG) - NOTARY };
   }
@@ -146,10 +150,24 @@
     $('#cf-rent').disabled = S.str !== 'on';
     $('#cf-rent-ctl').classList.toggle('cf-off', S.str !== 'on');
 
+    $('#cf-hO-out').textContent = eur(S.hO);
+    $('#cf-hB-out').textContent = eur(S.hB);
+    // Smallest size where each party clears its hurdle (same inputs, size varied)
+    var keep = S.m2, minO = null, minB = null;
+    for (var z = 50; z <= 2000 && (minO === null || minB === null); z += 5) {
+      S.m2 = z; var t = model();
+      if (minO === null && t.ownerTotal - t.listAsIs >= S.hO) minO = z;
+      if (minB === null && t.profit >= S.hB) minB = z;
+    }
+    S.m2 = keep;
+    var mz = function (v) { return v === null ? '> 2,000 m²' : v.toLocaleString('en-GB') + ' m²'; };
+    $('#cf-k10').textContent = minO === null || minB === null ? 'Not viable ≤ 2,000 m²' : mz(Math.max(minO, minB));
+    $('#cf-k11').textContent = mz(minO) + ' · ' + mz(minB);
+
     var m = model();
     var cums = m.rows.map(function (r) { return r.cum; });
 
-    var labels = { sign: 'Sign', works: 'Works', market: S.str === 'on' ? 'Market + let' : 'Market', notary: 'Notary', deed: 'Payout' };
+    var labels = { sign: 'Sign', works: 'Works', market: S.str === 'on' ? 'Market + rental' : 'Market', notary: 'Notary', deed: 'Payout' };
     chart(m, cums, labels);
 
     $('#cf-sale-out').textContent = eur(m.sale);
@@ -165,6 +183,7 @@
     $('#cf-k6').textContent = (dl >= 0 ? '+' : '') + eur(dl); $('#cf-k6').className = dl < 0 ? 'cf-neg' : '';
     $('#cf-k7').textContent = S.str === 'on' ? eur(m.rentB) + ' / ' + eur(m.rentO) : 'Off';
     $('#cf-total').textContent = dur(m.n);
+    $('#cf-k9').textContent = S.vshare === 'on' ? eur(m.vat) : 'Ignored';
     // Owner before vs after
     var pct = function (a, b) { return ((b / a - 1) * 100).toFixed(1) + '%'; };
     var sgn = function (v) { return (v >= 0 ? '+' : '') + eur(v); };
@@ -204,7 +223,7 @@
   root.querySelectorAll('[data-k]').forEach(function (b) {
     b.addEventListener('click', function () { var v = b.dataset.v; S[b.dataset.k] = isNaN(+v) ? v : +v; render(); });
   });
-  ['mult', 'works', 'market', 'ppm', 'm2', 'debt', 'rate', 'wpm', 'split', 'growth', 'rent'].forEach(function (p) {
+  ['mult', 'works', 'market', 'ppm', 'm2', 'debt', 'rate', 'wpm', 'split', 'growth', 'rent', 'hO', 'hB'].forEach(function (p) {
     var el = document.getElementById('cf-' + p);
     el.addEventListener('input', function () { S[p] = +el.value; render(); });
   });

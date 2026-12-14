@@ -87,3 +87,5 @@ html:has(#cf) { scroll-snap-type: y proximity; }
   .cf-ba .cf-bars { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) { .cf-ba { grid-template-columns: 1fr; } .cf-kpis { grid-template-columns: 1fr 1fr; } .cf-head { flex-direction: column; align-items: start; } }
+
+.cf-kpis .cf-hl { border-color: var(--ink); }
